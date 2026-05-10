@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta charset="UTF-8" />
+    <!-- <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'" />
+    <meta http-equiv="X-Content-Security-Policy" content="default-src 'self'; script-src 'self'" /> -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <link rel="stylesheet" href="static/css/style.css">
+    <link rel="stylesheet" href="static/css/settings.css">
+    <link rel="stylesheet" href="static/css/message.css">
+
+    <script src="static/js/jq.min.js"></script>
+
+    <!-- 渲染 -->
+    <script src="static/js/marked.min.js"></script>
+
+    <!-- KaTeX 公式 -->
+    <link rel="stylesheet" href="static/lib/katex.min.css">
+    <!-- <link rel="stylesheet" href="https://cdn.bootcdn.net/ajax/libs/KaTeX/0.16.9/katex.min.css"> -->
+    <script src="static/lib/katex.min.js"></script>
+    <script src="static/lib/auto-render.min.js"></script>
+
+    <!-- 代码高亮 -->
+    <link href="static/lib/prism.css" rel="stylesheet" />
+    <script src="static/lib/prism.js"></script>
+    <script src="static/lib/mermaid.min.js"></script>
+
+    <script src="static/js/processor.js"></script>
+    <script src="static/js/settings.js"></script>
+    <script src="static/js/conversations.js"></script>
+    <script src="static/js/dom.js"></script>
+
+    <script src="static/tools.js"></script>
+    <script src="static/config.js"></script>
+
+    <script src="static/js/app.js"></script>
+
+    <base target="_blank">
+</head>
+
+<body style="background-color: #cfcfcf13;" onkeydown="
+if(event.key=='F12' || event.key=='f12' || (event.ctrlKey && event.shiftKey && (event.key=='I' || event.key=='i'))){
+    opendevtools();
+}else if(event.key=='F5' || event.key=='f5' || (event.ctrlKey && (event.key=='R' || event.key=='r'))){
+    location.reload(true);
+}
+// else if(event.key=='F1' || event.key=='f1' || (event.ctrlKey && event.key=='h')){
+//     event.preventDefault();
+//     window.cefBridge.openGuide();
+// }else if(event.ctrlKey && event.key.toLowerCase()=='arrowright'){
+//     event.preventDefault();
+//     window.cefBridge.hideWindow();
+// }
+if($('#settings-modal').hasClass('show')){
+    if((event.ctrlKey && event.key==',')||(event.key=='Escape' || event.key=='Esc')){
+        event.preventDefault();
+        settingManager.closeSettings();
+    }else if(event.ctrlKey && event.key=='s'){
+        event.preventDefault();
+        settingManager.saveSettings();
+    }
+}else if($('#devtools-confirm').is(':visible')){
+    if(event.key=='Escape' || event.key=='Esc'){
+        event.preventDefault();
+        $('#devtools-confirm').fadeOut(100);
+        $('#app').addClass('show');
+    }else if(event.key=='Enter'){
+        event.preventDefault();
+        localStorage.setItem('opendevtools','true');
+        window.electronAPI.openDevtools();
+        $('#devtools-confirm').fadeOut(100);
+        $('#app').addClass('show');
+    }
+}else if($('#app').hasClass('show')){
+    if(event.ctrlKey && event.key=='n'){
+        event.preventDefault();
+        convManager.createConversation();
+    }else if(event.ctrlKey && (event.key=='s' || event.key=='S')){
+        const payload = convManager.exportActiveConversation();
+        if (!payload) {
+            this.showError('没有要导出的会话');
+            return;
+        }
+        const fname = (payload.name || 'conversation') + '.json';
+        convManager.downloadObjectAsJson(payload, fname);
+    }else if(event.ctrlKey && event.key=='o'){
+        event.preventDefault();
+        $('#import-file').trigger('click');
+    }else if(event.ctrlKey && event.key=='m'){
+        event.preventDefault();
+        $('#sidebar').toggleClass('open');
+    }else if(event.altKey && event.key=='m'){
+        event.preventDefault();
+        $('#current-model').trigger('click');
+    }else if(event.ctrlKey && event.key==','){
+        event.preventDefault();
+        settingManager.openSettings();
+    }else if(event.altKey && event.key=='t'){
+        event.preventDefault();
+        $('#toggle-tool').trigger('click');
+    }else if(event.key=='Escape' || event.key=='Esc'){
+        event.preventDefault();
+        if($('.model-dropdown').length>0){
+            $('.model-dropdown').remove();
+        }
+        if($('#sidebar').hasClass('open')){
+            $('#sidebar').removeClass('open');
+        }
+    }else if(event.ctrlKey && event.key=='F2'){
+        event.preventDefault();
+        generateTitle();
+    }else if(event.key=='F2'){
+        event.preventDefault();
+        $('#conversations-list > .conv-item.active > .conv-actions > .edit.small-btn').trigger('click');
+    }
+}
+    ">
+    <!-- <div id="header-cover"></div> -->
+    <div id="title-bar">
+        <!-- <div style="height: 100%;"><span id="caph">Caph</span></div> -->
+
+        <span class="title">
+            <span>Caph</span>
+        </span>
+        <div class="window-controls">
+            <!-- electron -->
+            <button class="sfi min" title="最小化" onclick="window.electronAPI.minimizeWindow();">&#xE654;</button>
+            <button class="sfi max" title="最大化" onclick="window.electronAPI.maximizeWindow();">&#xE655;</button>
+            <button class="sfi close" title="关闭" style="padding-right: 2px;" onclick="window.electronAPI.closeWindow();">&#xE653;</button>
+        </div>
+        <!-- <button onclick="window.cefBridge.openAbout();" class="toolbar-button" title="关于">
+                <span class="sfi">&#xE946;</span>
+            </button>
+            <button class="toolbar-button" title="隐藏 (Ctrl + 向右)" onclick="window.cefBridge.hideWindow();">
+                <span class="sfi">&#xE974;</span>
+            </button> -->
+        <!-- </div> -->
+    </div>
+    <div class="app-container show" id="app">
+        <div id="sidebar" class="sidebar">
+            <div class="list">
+                <div class="a" title="新建空对话" onclick="convManager.createConversation();">
+                    <span class="sfi">&#xE710;</span> 新建对话
+                    <span class="detail">Ctrl + N</span>
+                </div>
+                <div class="a" title="从本地的文件导入" onclick="$('#import-file').trigger('click');">
+                    <span class="sfi">&#xE838;</span> 从文件导入
+                    <span class="detail">Ctrl + O</span>
+                </div>
+            </div>
+            <div class="list" id="conversations-list">
+                <!-- conversations.js 会渲染新对话、会话列表与操作按钮 -->
+            </div>
+            <!-- <div class="hr"></div> -->
+
+            <div class="list" style="margin-top: auto;">
+                <div class="a" title="设置" id="open-settings">
+                    <span class="sfi">&#xE713;</span>
+                    设置
+                    <span class="detail">Ctrl + ,</span>
+                </div>
+            <span style="text-align: center;opacity: 0.6;font-size: 14px;line-height: 1.2;">由星源开发<br>Developed by Starry Source</span>
+
+                <!-- <div id="open-devtools" class="a" title="打开 Devtools" onclick="opendevtools();">
+                    <span class="sfi">&#xE912;</span>
+                    打开 Devtools
+                    <span class="detail">F12</span>
+                </div> -->
+            </div>
+        </div>
+
+        <main class="main-content">
+            <header class="chat-header" id="chat-header">
+                <div class="model-selector">
+                    <!-- 已废弃，保留占位 -->
+                    <!-- <div id="current-model">
+                        <span>?</span>
+                    </div> -->
+                </div>
+                <div class="buttons">
+
+                    <!-- <div id="token-error" class="token-error" style="display: none;"
+                        onclick="settingManager.openSettings()">
+                        请先配置服务商密钥
+                    </div> -->
+                    <button id="generate-title" class="toolbar-button" title="生成标题 (Ctrl + F2)" onclick="generateTitle()">
+                        <span class="sfi">&#xE8A5;</span>
+                        <span class="text">生成标题</span>
+                    </button>
+                    <button id="export-conversation" class="toolbar-button" title="导出对话 (Ctrl + S)">
+                        <span class="sfi">&#xE74E;</span>
+                        导出
+                    </button>
+                </div>
+            </header>
+
+            <div id="chat-messages" class="chat-container"></div>
+            <div style="height: 0;max-height: 0;position: relative;width: 100%;">
+                <div id="scroll-to-bottom" class="button primary sfi" title="返回底部" onclick="dom.scrollToBottom(true);">
+                    &#xE70D;
+                </div>
+            </div>
+            <div class="input-container textarea-like" id="input-container">
+                <div class="attachment">
+                    <div class="a cwd" title="切换工作目录" onclick="dom.selectCwd()">
+                        <span class="sfi">&#xE8B7;</span>
+                        <span>工作目录: </span><span id="current-cwd" class="a">无</span>
+                    </div>
+                    <span class="a cwd" title="什么是工作目录？" style="padding: 0 5px; margin-left: -3px;"
+                        onclick="showCommandResponse('<h2>什么是工作目录？</h2><p> AI 只能在工作目录内操作文件。<b>越出工作目录的操作会被阻止。</b></p><p>当然，AI 可以自主更改工作目录，更改前会要求你确认。</p>');">
+                        <span class="sfi">&#xE897;</span>
+                    </span>
+                </div>
+                <textarea id="message-input" class="textarea" placeholder="Shift + Enter 换行，Enter 发送。
+发送  &quot;/help&quot; 查看帮助。"></textarea>
+                <div class="input-buttons">
+                    <div style="margin-left: 3px;">
+                        <div id="current-model" class="a" title="切换模型 (Alt + M)">
+                            <span>?</span>
+                        </div>
+                        <button id="toggle-tool" class="button toolbar-button" title="使用工具 (Alt + T)" disabled>
+                            <span class="sfi">&#xE90F;</span>
+                        </button>
+
+                    </div>
+                    <div right>
+                        <button id="send-button" class="a button primary">
+                            <span class="sfi">&#xE724;</span>
+                            发送
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- 导入文件 input -->
+    <input type="file" id="import-file" accept=".json" style="display:none" />
+
+    <!-- 设置面板 -->
+    <div id="settings-modal" aria-hidden="true">
+        <div class="settings-modal">
+            <div id="settings-sidebar">
+                <div class="settings-sidebar list">
+                    <div class="settings-menu-item a active section-general" data-section="general">
+                        <span class="sfi">&#xE713;</span>
+                        通用设置
+                    </div>
+                    <div class="settings-menu-item a" data-section="providers">
+                        <span class="sfi">&#xE753;</span>
+                        服务商
+                    </div>
+                    <div class="settings-menu-item a" data-section="models">
+                        <span class="sfi">&#xF0E2;</span>
+                        管理模型
+                    </div>
+                    <div class="settings-menu-item a" data-section="tools">
+                        <span class="sfi">&#xEC7A;</span>
+                        工具
+                    </div>
+                </div>
+            </div>
+            <div class="settings-content">
+                <!-- 常规设置 -->
+                <div class="settings-section active section-general" id="general-settings">
+                    <div class="settings-header">
+                        <h2 class="settings-title">通用设置</h2>
+                    </div>
+                    <div class="settings-form">
+                        <div class="form-field">
+                            <label>基础提示词</label>
+                            <textarea class="input-field textarea textarea-like" id="setting-simple-prompt" rows="4"
+                                placeholder="基础部分的系统提示词，用以告知AI一些基础信息。"></textarea>
+                        </div>
+                        <div class="form-field">
+                            <label>工具提示词</label>
+                            <textarea class="input-field textarea textarea-like" id="setting-toolcall-prompt" rows="4"
+                                placeholder="启用工具时，将此段追加到系统提示词之后。"></textarea>
+                        </div>
+                        <div class="form-field">
+                            <label>温度 (Temperature)</label>
+                            <div class="range-field">
+                                <input type="range" id="setting-temperature" min="0" max="1" step="0.1" value="0.7">
+                                <span class="range-value">0.7</span>
+                            </div>
+                            <div style="font-size:14px;opacity: 0.7;">越低，回答越稳定精准。越高，越丰富发散。</div>
+                        </div>
+                        <div class="form-field">
+                            <label>生成标题的模型</label>
+                            <select class="input-field" id="setting-title-model">
+                                <!-- 由 settings.openSettings 填充模型选项 -->
+                            </select>
+                            <div style="font-size:14px;opacity: 0.7;">用于生成对话标题的模型（选择已添加的模型）。</div>
+                        </div>
+                        <div class="form-field">
+                            <label>生成标题提示词</label>
+                            <textarea class="input-field textarea textarea-like" id="setting-title-prompt" rows="3"
+                                placeholder="请写清楚希望模型如何生成标题，例如：为下面的对话生成一句不超过20个汉字的标题，简洁且概括主题。"></textarea>
+                        </div>
+                        <div class="button" onclick="window.cefBridge.openAbout()" style="margin: 20px 0;" disabled>
+                            检查更新
+                        </div>
+                    </div>
+                    <div class="settings-header">
+                        <h2 class="settings-title">测试用</h2>
+                    </div>
+                    <div class="settings-form">
+
+                        <div class="form-field">
+                            <label>颜色主题</label>
+                            <select class="input-field" id="setting-theme">
+                                <option value="auto">跟随系统</option>
+                                <option value="light">浅色</option>
+                                <option value="dark">深色</option>
+                            </select>
+                            <div style="font-size:14px;opacity: 0.7;">
+                                不建议手动设置。此项只决定内容的颜色主题，程序外壳的颜色会始终跟随系统，设置此项会造成背景与内容的颜色主题不匹配。</div>
+                        </div>
+                        <div class="form-field">
+                            <label class="checkbox-wrapper">
+                                <input type="checkbox" id="setting-stream">
+                                <span>启用流式响应</span>
+                            </label>
+                            <div style="font-size:14px;opacity: 0.7;">保持勾选，不要关闭。</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 服务商 -->
+                <div class="settings-section" id="providers-settings">
+                    <div class="settings-header">
+                        <h2 class="settings-title">服务商</h2>
+                        <span style="font-size:14px;opacity: 0.7;">添加或管理 API 服务商。</span>
+                        <div style="display: flex;" disabled>
+                            <a class="lnkbtn" onclick="window.cefBridge.openGuide()">查看帮助</a>
+                        </div>
+                    </div>
+                    <div id="providers-list" class="settings-form" style="padding-bottom:80px;">
+                        <!-- 由 settings.js 动态渲染 -->
+                    </div>
+                </div>
+
+                <!-- 管理模型 -->
+                <div class="settings-section" id="models-settings">
+                    <div class="settings-header">
+                        <h2 class="settings-title">管理模型</h2>
+                        <span style="font-size:14px;opacity: 0.7;">管理AI模型，添加、删除或调整顺序。</span>
+                        <div style="display: flex;" disabled>
+                            <a class="lnkbtn"
+                                onclick="window.cefBridge.openUrl('https:\/\/github.com/marketplace?task=chat-completion&type=models')">浏览
+                                Github Models</a>
+                            <a class="lnkbtn"
+                                onclick="window.cefBridge.openUrl('https:\/\/docs.github.com/zh/github-models/use-github-models/prototyping-with-ai-models#rate-limits')">浏览额度</a>
+                            <a class="lnkbtn" onclick="window.cefBridge.openGuide()">查看帮助</a>
+                        </div>
+                    </div>
+                    <div id="model-list" style="display:flex;flex-direction:column;gap:10px;">
+                        <!-- 这里会动态填充模型列表（由 settings.js 渲染） -->
+                    </div>
+                </div>
+
+                <!-- 工具 -->
+                <div class="settings-section" id="tools-settings">
+                    <div class="settings-header">
+                        <h2 class="settings-title">工具</h2>
+                        <span
+                            style="font-size:14px;opacity: 0.7;display: block;line-height: 1.3;margin-top: 5px;">查看所有可用工具。勾选代表启用此工具。你可以在输入框下方启用或禁用全部工具。</span>
+                    </div>
+                    <div class="list" id="av-tools-list" disabled>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+        <div class="settings-footer">
+            <button id="save-settings" class="button primary">保存
+                <span class="detail">Ctrl + S</span>
+            </button>
+            <button id="close-settings" class="button">取消</button>
+        </div>
+    </div>
+
+    <div id="devtools-confirm" style="display: none;" class="modal-overlay">
+        <div class="modal-box">
+            <div class="modal-content">
+                <h2>打开 Devtools？</h2>
+                <p>你确定要打开 Devtools 吗？这常用于开发和调试。</p>
+                <div style="margin-top: 20px; display: flex; gap: 10px;">
+                    <button style="min-width: 50%" class="button primary" onclick="
+                            localStorage.setItem('opendevtools','true');
+                            window.electronAPI.openDevtools();
+                            $('#devtools-confirm').fadeOut(100);
+                            $('#app').addClass('show');
+                        ">打开 Devtools</button>
+                    <button class="button" style="width: 50%" onclick="$('#devtools-confirm').fadeOut(100);
+                        $('#app').addClass('show');">取消</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</body>
+
+</html>
