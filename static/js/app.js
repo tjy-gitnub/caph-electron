@@ -784,25 +784,24 @@ async function generateTitle() {
   $('#generate-title>.text').text('正在生成...');
 
 
-  // 将历史组织为文本：每条 "用户: ..." / "AI: ..."，每条最多保留100字，超出加省略号
+  // 组织历史
   const parts = chatHistory.map(m => {
     const label = (m.isUser || m.role === 'user') ? '用户: ' : 'AI: ';
     // 保证只保留纯文本（移除 html/markdown 渲染后的标签）
-    const text = $("<div>").html(m.content || "").text() || "";
-    const maxLen = 100;
-    const truncated = text.length > maxLen ? text.slice(0, maxLen) + "..." : text;
+    const text = m.content;
+    const maxLen = 50;
+    const truncated = text.length > maxLen ? text.slice(0, maxLen) + "......" : text;
     return label + truncated;
   });
-  const payloadText = parts.join("\n");
+  const payloadText = parts.join('\n\n');
 
-  // 构建请求 messages，system 使用设置中的 titlePrompt（若为空则使用简单默认）
   const systemPrompt = settings_data.titlePrompt || "为下面的对话生成一句简洁的标题。";
   const messages = [
     { role: "system", content: systemPrompt },
     { role: "user", content: payloadText },
   ];
-
-  // 选择模型（优先使用设置里单独配置的 titleModelPid）
+  
+  // 选择模型
   const modelPidToUse = settings_data.titleModelPid || currentModelPid;
   const modelObj = configUtils.findModelByPid(Number(modelPidToUse));
   const modelIdForApi = modelObj ? modelObj.id : modelPidToUse;

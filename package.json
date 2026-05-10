@@ -3,28 +3,30 @@
   "version": "1.0.0",
   "description": "AI sidebar",
   "main": "main.js",
+  "build": {
+    "productName": "Caph Electron",
+    "asar": true,
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "deleteAppDataOnUninstall": true
+    }
+  },
   "scripts": {
-    "start": "electron-forge start",
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "package": "electron-forge package",
-    "make": "electron-forge make"
+    "start": "electron .",
+    "package": "electron-builder --dir",
+    "build": "electron-builder --win"
   },
   "author": "strc",
   "license": "MIT",
   "dependencies": {
-    "electron-packager": "^17.1.2",
-    "electron-reload": "^2.0.0-alpha.1",
-    "electron-squirrel-startup": "^1.0.1"
   },
   "devDependencies": {
-    "@electron-forge/cli": "^7.11.1",
-    "@electron-forge/maker-deb": "^7.11.1",
-    "@electron-forge/maker-rpm": "^7.11.1",
-    "@electron-forge/maker-squirrel": "^7.11.1",
-    "@electron-forge/maker-zip": "^7.11.1",
-    "@electron-forge/plugin-auto-unpack-natives": "^7.11.1",
-    "@electron-forge/plugin-fuses": "^7.11.1",
+    "electron-reload": "^2.0.0-alpha.1",
     "@electron/fuses": "^1.8.0",
-    "electron": "^40.4.0"
+    "electron": "^40.4.0",
+    "electron-builder": "^26.8.1"
   }
 }
